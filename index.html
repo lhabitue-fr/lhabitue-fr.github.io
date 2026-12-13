@@ -480,6 +480,7 @@ const CFG={api:'https://zvycqnngtjofkzxsitzz.supabase.co/functions/v1/touche',ke
 const Q=new URLSearchParams(location.search);
 const LIVE=!!CFG.api&&(Q.has('k')||Q.has('s'));
 const PRO=!!CFG.api&&Q.has('pro')&&!LIVE; // espace commerçant en ligne, avec le code d'accès du commerce
+const PLAQUE=!LIVE&&!PRO&&Q.has('tap'); // démo ouverte par la puce de la plaque de démonstration (?demo=cube&tap) : le tampon se pose tout seul
 const L={slug:'',ticket:null,wallet:false};
 const TK='touche-cartes'; // un secret par commerce, gardé sur le téléphone du client
 const toks=()=>{try{return JSON.parse(localStorage.getItem(TK)||'{}')||{}}catch(e){return {}}};
@@ -516,7 +517,7 @@ async function boot(){
   if(s&&m&&!toks()[s])setTok(s,m[1]);
   try{
     if(Q.has('k')){
-      const r=await api({action:'tap',k:Q.get('k'),e:Q.get('e')||'',c:Q.get('c')||'',tokens:Object.values(toks())});
+      const r=await api({action:'tap',k:Q.get('k'),e:Q.get('e')||Q.get('p')||'',c:Q.get('c')||'',tokens:Object.values(toks())});
       L.ticket=r.ticket||null;apply(r);showResult(r.result);
     }else{L.slug=s;apply(await api({action:'card',slug:s,token:tok()}));render()}
   }catch(e){
@@ -637,8 +638,8 @@ function cardViewHTML(sh,c){
 function renderClient(){
   const sh=shop(),c=card();
   document.getElementById('app').innerHTML=headerHTML(sh)+(c?cardViewHTML(sh,c):joinHTML(sh))+`<p class="by">Propulsé par <b>L’Habitué</b>${LIVE?'':' · <button class="alt bydemo" data-act="demo">Démo</button>'}</p>`
-    +(c&&!LIVE?`<button class="tapdemo" data-act="tap"><span class="tg2">Démo</span>${ic('nfc')}Approcher de la plaque</button>`:'');
-  document.body.classList.toggle('hastap',!!c&&!LIVE);
+    +(c&&!LIVE&&!PLAQUE?`<button class="tapdemo" data-act="tap"><span class="tg2">Démo</span>${ic('nfc')}Approcher de la plaque</button>`:'');
+  document.body.classList.toggle('hastap',!!c&&!LIVE&&!PLAQUE);
   document.getElementById('stagePlaque').innerHTML=plaqueHTML(sh);
   if(newIdx>=0)thump();
   newIdx=-1;
@@ -1088,7 +1089,11 @@ if(!LIVE&&S.shops[Q.get('demo')]&&S.shop!==Q.get('demo')){S.shop=Q.get('demo');s
   if(typeof o.p==='string'&&/^[A-Z0-9]{12}$/.test(o.p)&&!localStorage.getItem(PK))localStorage.setItem(PK,o.p);
   if(/^#[\w=-]{1,200}$/.test(o.h||''))h=o.h}catch(e){}
   history.replaceState(null,'',location.pathname+location.search+h)}}
+// plaque de démo : on retire « tap » de l'adresse pour qu'un rechargement ne pose pas un 2e tampon
+if(PLAQUE){const u=new URLSearchParams(location.search);u.delete('tap');const s=u.toString();history.replaceState(null,'',location.pathname+(s?'?'+s:'')+location.hash)}
 LIVE?boot():PRO?proBoot():render();
+// sans carte, la page montre l'inscription, qui compte déjà le passage du jour
+if(PLAQUE&&view==='carte'&&card())setTimeout(tap,400);
 }
 </script>
 </body>
